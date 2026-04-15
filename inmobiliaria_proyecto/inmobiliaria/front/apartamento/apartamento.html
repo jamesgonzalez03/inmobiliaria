@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apartamentos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../layout.css" rel="stylesheet">
+</head>
+<body>
+<div class="container-fluid p-0"><div class="row g-0">
+    <div class="col-2 sidebar" id="sidebar"></div>
+    <div class="col-10">
+        <div class="topbar">
+            <h5 class="page-title"><i class="bi bi-house-door me-2"></i>Apartamentos</h5>
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-secondary" style="font-size:0.88rem;" id="bienvenida"></span>
+                <button onclick="cerrarSesion()" class="btn btn-sm btn-outline-danger"><i class="bi bi-box-arrow-right"></i> Salir</button>
+            </div>
+        </div>
+        <div class="p-4">
+            <div id="alerta" class="alert" style="display:none"></div>
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3" id="formTitle">Nuevo Apartamento</h6>
+                    <input type="hidden" id="idEditar">
+                    <div class="row g-2">
+                        <div class="col-md-3"><select id="propietario" class="form-select"><option value="">Propietario *</option></select></div>
+                        <div class="col-md-3"><select id="pais" class="form-select" onchange="cargarDepartamentos()"><option value="">País *</option></select></div>
+                        <div class="col-md-3"><select id="departamento" class="form-select" onchange="cargarCiudades()"><option value="">Departamento *</option></select></div>
+                        <div class="col-md-3"><select id="ciudad" class="form-select"><option value="">Ciudad *</option></select></div>
+                        <div class="col-md-4"><input type="text" id="direccion" class="form-control" placeholder="Dirección *"></div>
+                        <div class="col-md-4"><input type="text" id="descripcion" class="form-control" placeholder="Descripción"></div>
+                        <div class="col-md-2"><input type="number" id="area" class="form-control" placeholder="Área m²" step="0.01"></div>
+                        <div class="col-md-2"><input type="number" id="valorArriendo" class="form-control" placeholder="Valor arriendo" step="0.01"></div>
+                        <div class="col-md-3">
+                            <select id="estado" class="form-select">
+                                <option value="LIBRE">LIBRE</option>
+                                <option value="OCUPADO">OCUPADO</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 d-flex gap-2">
+                            <button onclick="guardar()" class="btn btn-primary flex-fill"><i class="bi bi-save"></i> Guardar</button>
+                            <button onclick="limpiar()" class="btn btn-secondary flex-fill"><i class="bi bi-x-circle"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card border-0 shadow-sm">
+                <div class="card-body table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark"><tr><th>#</th><th>Dirección</th><th>Ciudad</th><th>Propietario</th><th>Valor</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody id="tabla"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div></div>
+<script src="../api.js"></script><script src="../utils.js"></script>
+<script>
+document.getElementById("sidebar").innerHTML = getSidebar("apartamento");
+const u = checkSesion();
+if (u) document.getElementById("bienvenida").innerHTML = `<i class="bi bi-person-circle me-1"></i>${u.nombreUsuario}`;
+
+cargarSelect("propietario", API.propietarios, "idPropietario", p => `${p.persona?.nombre||''} ${p.persona?.apellido||''}`);
+cargarSelect("pais", API.paises, "idPais", p => p.nombre);
+
+async function cargarDepartamentos() {
+    const idPais = document.getElementById("pais").value;
+    const sel = document.getElementById("departamento");
+    sel.innerHTML = '<option value="">Departamento *</option>';
+    document.getElementById("ciudad").innerHTML = '<option value="">Ciudad *</option>';
+    if (!idPais) return;
+    const res = await fetch(`${API.departamentos}/por-pais/${idPais}`);
+    const data = await res.json();
+    data.forEach(d => { const o = document.createElement("option"); o.value = d.idDepartamento; o.textContent = d.nombre; sel.appendChild(o); });
+}
+
+async function cargarCiudades() {
+    const idDep = document.getElementById("departamento").value;
+    const sel = document.getElementById("ciudad");
+    sel.innerHTML = '<option value="">Ciudad *</option>';
+    if (!idDep) return;
+    const res = await fetch(`${API.ciudades}/por-departamento/${idDep}`);
+    const data = await res.json();
+    data.forEach(c => { const o = document.createElement("option"); o.value = c.idCiudad; o.textContent = c.nombre; sel.appendChild(o); });
+}
+
+async function cargar() {
+    const res = await fetch(API.apartamentos);
+    const data = await res.json();
+    document.getElementById("tabla").innerHTML = data.map(a => `
+        <tr>
+            <td>${a.idApartamento}</td><td>${a.direccion}</td>
+            <td>${a.ciudad?.nombre||''}</td>
+            <td>${a.propietario?.persona?.nombre||''} ${a.propietario?.persona?.apellido||''}</td>
+            <td>${a.valorArriendo ? '$'+a.valorArriendo.toLocaleString() : ''}</td>
+            <td><span class="badge ${a.estado==='LIBRE'?'bg-success':'bg-danger'}">${a.estado||''}</span></td>
+            <td>
+                <button class="btn btn-sm btn-warning me-1" onclick='editar(${JSON.stringify(a)})'><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-danger" onclick="eliminar(${a.idApartamento})"><i class="bi bi-trash"></i></button>
+            </td>
+        </tr>`).join("");
+}
+
+async function guardar() {
+    const idProp = document.getElementById("propietario").value;
+    const idCiudad = document.getElementById("ciudad").value;
+    const direccion = document.getElementById("direccion").value.trim();
+    if (!idProp || !idCiudad || !direccion) return mostrarAlerta("alerta", "Propietario, ciudad y dirección son requeridos");
+    const id = document.getElementById("idEditar").value;
+    const body = {
+        propietario: { idPropietario: parseInt(idProp) },
+        ciudad: { idCiudad: parseInt(idCiudad) },
+        direccion,
+        descripcion: document.getElementById("descripcion").value,
+        area: parseFloat(document.getElementById("area").value) || null,
+        valorArriendo: parseFloat(document.getElementById("valorArriendo").value) || null,
+        estado: document.getElementById("estado").value
+    };
+    const url = id ? `${API.apartamentos}/${id}` : API.apartamentos;
+    await fetch(url, { method: id ? "PUT" : "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    limpiar(); cargar();
+    mostrarAlerta("alerta", "Guardado correctamente", "success");
+}
+
+async function editar(a) {
+    document.getElementById("idEditar").value = a.idApartamento;
+    document.getElementById("propietario").value = a.propietario?.idPropietario || "";
+    document.getElementById("direccion").value = a.direccion || "";
+    document.getElementById("descripcion").value = a.descripcion || "";
+    document.getElementById("area").value = a.area || "";
+    document.getElementById("valorArriendo").value = a.valorArriendo || "";
+    document.getElementById("estado").value = a.estado || "LIBRE";
+    if (a.ciudad?.departamento?.pais?.idPais) {
+        document.getElementById("pais").value = a.ciudad.departamento.pais.idPais;
+        await cargarDepartamentos();
+        document.getElementById("departamento").value = a.ciudad.departamento.idDepartamento;
+        await cargarCiudades();
+        document.getElementById("ciudad").value = a.ciudad.idCiudad;
+    }
+    document.getElementById("formTitle").textContent = "Editar Apartamento";
+}
+
+async function eliminar(id) {
+    if (!confirm("¿Eliminar?")) return;
+    await fetch(`${API.apartamentos}/${id}`, { method: "DELETE" });
+    cargar();
+}
+
+function limpiar() {
+    ["idEditar","direccion","descripcion","area","valorArriendo"].forEach(id => document.getElementById(id).value = "");
+    ["propietario","pais"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("departamento").innerHTML = '<option value="">Departamento *</option>';
+    document.getElementById("ciudad").innerHTML = '<option value="">Ciudad *</option>';
+    document.getElementById("estado").value = "LIBRE";
+    document.getElementById("formTitle").textContent = "Nuevo Apartamento";
+}
+
+cargar();
+</script>
+</body></html>

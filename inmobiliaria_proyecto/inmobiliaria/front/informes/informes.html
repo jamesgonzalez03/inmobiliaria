@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Informes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../layout.css" rel="stylesheet">
+    <style>
+        .informe-card { cursor: pointer; transition: box-shadow 0.2s; }
+        .informe-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.15); }
+        .informe-card.active { border: 2px solid #0f3460; }
+        #resultados { display: none; }
+    </style>
+</head>
+<body>
+<div class="container-fluid p-0"><div class="row g-0">
+    <div class="col-2 sidebar" id="sidebar"></div>
+    <div class="col-10">
+        <div class="topbar">
+            <h5 class="page-title"><i class="bi bi-bar-chart-line me-2"></i>Informes</h5>
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-secondary" style="font-size:0.88rem;" id="bienvenida"></span>
+                <button onclick="cerrarSesion()" class="btn btn-sm btn-outline-danger"><i class="bi bi-box-arrow-right"></i> Salir</button>
+            </div>
+        </div>
+        <div class="p-4">
+
+            <!-- Selector de informe -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-2">
+                    <div class="card border-0 shadow-sm p-3 text-center informe-card" onclick="seleccionar('contratos')" id="card-contratos">
+                        <i class="bi bi-file-earmark-text fs-2 text-primary"></i>
+                        <div class="fw-semibold mt-1" style="font-size:0.85rem;">Contratos</div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card border-0 shadow-sm p-3 text-center informe-card" onclick="seleccionar('pagosContrato')" id="card-pagosContrato">
+                        <i class="bi bi-cash-coin fs-2 text-success"></i>
+                        <div class="fw-semibold mt-1" style="font-size:0.85rem;">Pagos Contrato</div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card border-0 shadow-sm p-3 text-center informe-card" onclick="seleccionar('mantenimientos')" id="card-mantenimientos">
+                        <i class="bi bi-tools fs-2 text-warning"></i>
+                        <div class="fw-semibold mt-1" style="font-size:0.85rem;">Mantenimiento</div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card border-0 shadow-sm p-3 text-center informe-card" onclick="seleccionar('pagosMantenimiento')" id="card-pagosMantenimiento">
+                        <i class="bi bi-receipt fs-2 text-danger"></i>
+                        <div class="fw-semibold mt-1" style="font-size:0.85rem;">Pagos Mantenimiento</div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="card border-0 shadow-sm p-3 text-center informe-card" onclick="seleccionar('apartamentos')" id="card-apartamentos">
+                        <i class="bi bi-house-door fs-2 text-purple" style="color:#7b3fa0;"></i>
+                        <div class="fw-semibold mt-1" style="font-size:0.85rem;">Apartamentos</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtros -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3" id="filtroFechaDesde">
+                            <label class="form-label fw-semibold">Fecha Desde</label>
+                            <input type="date" id="desde" class="form-control">
+                        </div>
+                        <div class="col-md-3" id="filtroFechaHasta">
+                            <label class="form-label fw-semibold">Fecha Hasta</label>
+                            <input type="date" id="hasta" class="form-control">
+                        </div>
+                        <div class="col-md-3" id="filtroEstado" style="display:none;">
+                            <label class="form-label fw-semibold">Estado Apartamento</label>
+                            <select id="estadoAp" class="form-select">
+                                <option value="LIBRE">LIBRE</option>
+                                <option value="OCUPADO">OCUPADO</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button onclick="generar()" class="btn btn-primary w-100">
+                                <i class="bi bi-search"></i> Generar Informe
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resultados -->
+            <div id="resultados">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0" id="tituloResultado"></h6>
+                    <span class="badge bg-primary" id="totalRegistros"></span>
+                </div>
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-dark" id="tablaHead"></thead>
+                            <tbody id="tablaBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div></div>
+<script src="../api.js"></script><script src="../utils.js"></script>
+<script>
+document.getElementById("sidebar").innerHTML = getSidebar("informes");
+const u = checkSesion();
+if (u) document.getElementById("bienvenida").innerHTML = `<i class="bi bi-person-circle me-1"></i>${u.nombreUsuario}`;
+
+let tipoActual = null;
+
+function seleccionar(tipo) {
+    tipoActual = tipo;
+    document.querySelectorAll(".informe-card").forEach(c => c.classList.remove("active"));
+    document.getElementById(`card-${tipo}`).classList.add("active");
+    const esFecha = tipo !== "apartamentos";
+    document.getElementById("filtroFechaDesde").style.display = esFecha ? "" : "none";
+    document.getElementById("filtroFechaHasta").style.display = esFecha ? "" : "none";
+    document.getElementById("filtroEstado").style.display = tipo === "apartamentos" ? "" : "none";
+    document.getElementById("resultados").style.display = "none";
+}
+
+async function generar() {
+    if (!tipoActual) return alert("Seleccione un tipo de informe");
+    let url, data;
+
+    if (tipoActual === "apartamentos") {
+        const estado = document.getElementById("estadoAp").value;
+        const res = await fetch(`${API.apartamentos}/por-estado/${estado}`);
+        data = await res.json();
+        mostrarApartamentos(data, estado);
+        return;
+    }
+
+    const desde = document.getElementById("desde").value;
+    const hasta = document.getElementById("hasta").value;
+    if (!desde || !hasta) return alert("Seleccione rango de fechas");
+
+    const endpoints = {
+        contratos: `${API.contratos}/informe`,
+        pagosContrato: `${API.pagosContrato}/informe`,
+        mantenimientos: `${API.mantenimientos}/informe`,
+        pagosMantenimiento: `${API.pagosMantenimiento}/informe`
+    };
+
+    const res = await fetch(`${endpoints[tipoActual]}?desde=${desde}&hasta=${hasta}`);
+    data = await res.json();
+
+    const titulos = {
+        contratos: "Contratos",
+        pagosContrato: "Pagos de Contrato",
+        mantenimientos: "Mantenimientos",
+        pagosMantenimiento: "Pagos de Mantenimiento"
+    };
+
+    document.getElementById("tituloResultado").textContent = `Informe de ${titulos[tipoActual]} (${desde} al ${hasta})`;
+    document.getElementById("totalRegistros").textContent = `${data.length} registros`;
+    document.getElementById("resultados").style.display = "";
+
+    if (tipoActual === "contratos") mostrarContratos(data);
+    else if (tipoActual === "pagosContrato") mostrarPagosContrato(data);
+    else if (tipoActual === "mantenimientos") mostrarMantenimientos(data);
+    else if (tipoActual === "pagosMantenimiento") mostrarPagosMantenimiento(data);
+}
+
+function mostrarContratos(data) {
+    document.getElementById("tablaHead").innerHTML = `<tr><th>#</th><th>Apartamento</th><th>Cliente</th><th>Empleado</th><th>Inicio</th><th>Fin</th><th>Valor Mensual</th><th>Estado</th></tr>`;
+    document.getElementById("tablaBody").innerHTML = data.map(c => `
+        <tr>
+            <td>${c.idContrato}</td>
+            <td>${c.apartamento?.direccion||''}</td>
+            <td>${c.cliente?.persona?.nombre||''} ${c.cliente?.persona?.apellido||''}</td>
+            <td>${c.empleado?.persona?.nombre||''} ${c.empleado?.persona?.apellido||''}</td>
+            <td>${c.fechaInicio ? c.fechaInicio.split('T')[0] : ''}</td>
+            <td>${c.fechaFin ? c.fechaFin.split('T')[0] : ''}</td>
+            <td>${c.valorMensual ? '$'+c.valorMensual.toLocaleString() : ''}</td>
+            <td><span class="badge ${c.estado==='ACTIVO'?'bg-success':'bg-secondary'}">${c.estado||''}</span></td>
+        </tr>`).join("");
+}
+
+function mostrarPagosContrato(data) {
+    document.getElementById("tablaHead").innerHTML = `<tr><th>#</th><th>Contrato</th><th>Forma Pago</th><th>Fecha</th><th>Valor</th><th>Observaciones</th></tr>`;
+    document.getElementById("tablaBody").innerHTML = data.map(p => `
+        <tr>
+            <td>${p.idPagoContrato}</td>
+            <td>#${p.contrato?.idContrato} - ${p.contrato?.apartamento?.direccion||''}</td>
+            <td>${p.formaPago?.descripcion||''}</td>
+            <td>${p.fechaPago ? p.fechaPago.split('T')[0] : ''}</td>
+            <td>$${p.valor?.toLocaleString()||''}</td>
+            <td>${p.observaciones||''}</td>
+        </tr>`).join("");
+}
+
+function mostrarMantenimientos(data) {
+    document.getElementById("tablaHead").innerHTML = `<tr><th>#</th><th>Apartamento</th><th>Empleado</th><th>Fecha</th><th>Descripción</th><th>Costo</th><th>Estado</th></tr>`;
+    document.getElementById("tablaBody").innerHTML = data.map(m => `
+        <tr>
+            <td>${m.idMantenimiento}</td>
+            <td>${m.apartamento?.direccion||''}</td>
+            <td>${m.empleado?.persona?.nombre||''} ${m.empleado?.persona?.apellido||''}</td>
+            <td>${m.fecha ? m.fecha.split('T')[0] : ''}</td>
+            <td>${m.descripcion||''}</td>
+            <td>${m.costo ? '$'+m.costo.toLocaleString() : ''}</td>
+            <td><span class="badge ${m.estado==='REALIZADO'?'bg-success':'bg-warning text-dark'}">${m.estado||''}</span></td>
+        </tr>`).join("");
+}
+
+function mostrarPagosMantenimiento(data) {
+    document.getElementById("tablaHead").innerHTML = `<tr><th>#</th><th>Mantenimiento</th><th>Forma Pago</th><th>Fecha</th><th>Valor</th><th>Observaciones</th></tr>`;
+    document.getElementById("tablaBody").innerHTML = data.map(p => `
+        <tr>
+            <td>${p.idPagoMantenimiento}</td>
+            <td>#${p.mantenimiento?.idMantenimiento} - ${p.mantenimiento?.apartamento?.direccion||''}</td>
+            <td>${p.formaPago?.descripcion||''}</td>
+            <td>${p.fechaPago ? p.fechaPago.split('T')[0] : ''}</td>
+            <td>$${p.valor?.toLocaleString()||''}</td>
+            <td>${p.observaciones||''}</td>
+        </tr>`).join("");
+}
+
+function mostrarApartamentos(data, estado) {
+    document.getElementById("tituloResultado").textContent = `Apartamentos en estado: ${estado}`;
+    document.getElementById("totalRegistros").textContent = `${data.length} registros`;
+    document.getElementById("resultados").style.display = "";
+    document.getElementById("tablaHead").innerHTML = `<tr><th>#</th><th>Dirección</th><th>Ciudad</th><th>Propietario</th><th>Área</th><th>Valor Arriendo</th><th>Estado</th></tr>`;
+    document.getElementById("tablaBody").innerHTML = data.map(a => `
+        <tr>
+            <td>${a.idApartamento}</td>
+            <td>${a.direccion}</td>
+            <td>${a.ciudad?.nombre||''}</td>
+            <td>${a.propietario?.persona?.nombre||''} ${a.propietario?.persona?.apellido||''}</td>
+            <td>${a.area ? a.area+' m²' : ''}</td>
+            <td>${a.valorArriendo ? '$'+a.valorArriendo.toLocaleString() : ''}</td>
+            <td><span class="badge ${a.estado==='LIBRE'?'bg-success':'bg-danger'}">${a.estado||''}</span></td>
+        </tr>`).join("");
+}
+</script>
+</body></html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mantenimiento</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../layout.css" rel="stylesheet">
+</head>
+<body>
+<div class="container-fluid p-0"><div class="row g-0">
+    <div class="col-2 sidebar" id="sidebar"></div>
+    <div class="col-10">
+        <div class="topbar">
+            <h5 class="page-title"><i class="bi bi-tools me-2"></i>Mantenimiento</h5>
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-secondary" style="font-size:0.88rem;" id="bienvenida"></span>
+                <button onclick="cerrarSesion()" class="btn btn-sm btn-outline-danger"><i class="bi bi-box-arrow-right"></i> Salir</button>
+            </div>
+        </div>
+        <div class="p-4">
+            <div id="alerta" class="alert" style="display:none"></div>
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3" id="formTitle">Nuevo Mantenimiento</h6>
+                    <input type="hidden" id="idEditar">
+                    <div class="row g-2">
+                        <div class="col-md-3"><select id="apartamento" class="form-select"><option value="">Apartamento *</option></select></div>
+                        <div class="col-md-3"><select id="empleado" class="form-select"><option value="">Empleado *</option></select></div>
+                        <div class="col-md-2"><input type="date" id="fecha" class="form-control"></div>
+                        <div class="col-md-4"><input type="text" id="descripcion" class="form-control" placeholder="Descripción"></div>
+                        <div class="col-md-2"><input type="number" id="costo" class="form-control" placeholder="Costo" step="0.01"></div>
+                        <div class="col-md-2">
+                            <select id="estado" class="form-select">
+                                <option value="PENDIENTE">PENDIENTE</option>
+                                <option value="REALIZADO">REALIZADO</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-flex gap-2">
+                            <button onclick="guardar()" class="btn btn-primary flex-fill"><i class="bi bi-save"></i> Guardar</button>
+                            <button onclick="limpiar()" class="btn btn-secondary flex-fill"><i class="bi bi-x-circle"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card border-0 shadow-sm">
+                <div class="card-body table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark"><tr><th>#</th><th>Apartamento</th><th>Empleado</th><th>Fecha</th><th>Descripción</th><th>Costo</th><th>Estado</th><th>Acciones</th></tr></thead>
+                        <tbody id="tabla"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div></div>
+<script src="../api.js"></script><script src="../utils.js"></script>
+<script>
+document.getElementById("sidebar").innerHTML = getSidebar("mantenimiento");
+const u = checkSesion();
+if (u) document.getElementById("bienvenida").innerHTML = `<i class="bi bi-person-circle me-1"></i>${u.nombreUsuario}`;
+
+cargarSelect("apartamento", API.apartamentos, "idApartamento", a => a.direccion);
+cargarSelect("empleado", API.empleados, "idEmpleado", e => `${e.persona?.nombre||''} ${e.persona?.apellido||''}`);
+
+async function cargar() {
+    const res = await fetch(API.mantenimientos);
+    const data = await res.json();
+    document.getElementById("tabla").innerHTML = data.map(m => `
+        <tr>
+            <td>${m.idMantenimiento}</td>
+            <td>${m.apartamento?.direccion||''}</td>
+            <td>${m.empleado?.persona?.nombre||''} ${m.empleado?.persona?.apellido||''}</td>
+            <td>${m.fecha ? m.fecha.split('T')[0] : ''}</td>
+            <td>${m.descripcion||''}</td>
+            <td>${m.costo ? '$'+m.costo.toLocaleString() : ''}</td>
+            <td><span class="badge ${m.estado==='REALIZADO'?'bg-success':'bg-warning text-dark'}">${m.estado||''}</span></td>
+            <td>
+                <button class="btn btn-sm btn-warning me-1" onclick='editar(${JSON.stringify(m)})'><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-danger" onclick="eliminar(${m.idMantenimiento})"><i class="bi bi-trash"></i></button>
+            </td>
+        </tr>`).join("");
+}
+
+async function guardar() {
+    const idAp = document.getElementById("apartamento").value;
+    const idEmp = document.getElementById("empleado").value;
+    const fecha = document.getElementById("fecha").value;
+    if (!idAp || !idEmp || !fecha) return mostrarAlerta("alerta", "Apartamento, empleado y fecha son requeridos");
+    const id = document.getElementById("idEditar").value;
+    const body = {
+        apartamento: { idApartamento: parseInt(idAp) },
+        empleado: { idEmpleado: parseInt(idEmp) },
+        fecha,
+        descripcion: document.getElementById("descripcion").value,
+        costo: parseFloat(document.getElementById("costo").value) || null,
+        estado: document.getElementById("estado").value
+    };
+    const url = id ? `${API.mantenimientos}/${id}` : API.mantenimientos;
+    await fetch(url, { method: id ? "PUT" : "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    limpiar(); cargar();
+    mostrarAlerta("alerta", "Guardado correctamente", "success");
+}
+
+function editar(m) {
+    document.getElementById("idEditar").value = m.idMantenimiento;
+    document.getElementById("apartamento").value = m.apartamento?.idApartamento || "";
+    document.getElementById("empleado").value = m.empleado?.idEmpleado || "";
+    document.getElementById("fecha").value = m.fecha ? m.fecha.split('T')[0] : "";
+    document.getElementById("descripcion").value = m.descripcion || "";
+    document.getElementById("costo").value = m.costo || "";
+    document.getElementById("estado").value = m.estado || "PENDIENTE";
+    document.getElementById("formTitle").textContent = "Editar Mantenimiento";
+}
+
+async function eliminar(id) {
+    if (!confirm("¿Eliminar?")) return;
+    await fetch(`${API.mantenimientos}/${id}`, { method: "DELETE" });
+    cargar();
+}
+
+function limpiar() {
+    ["idEditar","fecha","descripcion","costo"].forEach(id => document.getElementById(id).value = "");
+    ["apartamento","empleado"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("estado").value = "PENDIENTE";
+    document.getElementById("formTitle").textContent = "Nuevo Mantenimiento";
+}
+
+cargar();
+</script>
+</body></html>
